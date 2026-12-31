@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TraceLite — Log &amp; Trace Explorer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="30" height="30" fill="none">
+            <rect x="2" y="2" width="32" height="32" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+            <rect x="7" y="9" width="20" height="4" rx="2" fill="#93c5fd" />
+            <rect x="10" y="16" width="13" height="4" rx="2" fill="#a5b4fc" />
+            <rect x="15" y="23" width="10" height="4" rx="2" fill="#6ee7b7" />
+            <circle cx="28" cy="25" r="2.6" fill="#fb7185" />
+          </svg>
+        </div>
+        <span class="brand-wordmark">Trace<span class="brand-wordmark-dim">Lite</span></span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group-label">Workspace</div>
+        <button type="button" class="nav-item active" data-view="overview">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span>Command Centre</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="traces">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h12"></path>
+            <path d="M7 12h14"></path>
+            <path d="M11 18h8"></path>
+            <circle cx="3" cy="12" r="1"></circle>
+            <circle cx="7" cy="18" r="1"></circle>
+          </svg>
+          <span>Trace Explorer</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="logs">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16"></path>
+            <path d="M4 12h16"></path>
+            <path d="M4 18h10"></path>
+          </svg>
+          <span>Log Stream</span>
+        </button>
+
+        <div class="nav-group-label">Observability</div>
+        <button type="button" class="nav-item" data-view="metrics">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>Service Metrics</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="engine-card">
+          <div class="engine-title">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8">
+              <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+              <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+              <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"></path>
+            </svg>
+            <span>Local engine</span>
+          </div>
+          <div class="engine-state">
+            <span class="engine-dot" id="engine-dot"></span>
+            <span id="engine-status">Checking…</span>
+          </div>
+        </div>
+        <div class="sidebar-meta">
+          <span>TraceLite</span>
+          <span class="mono" id="app-version">v0.6.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn" id="sidebar-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+            </svg>
+          </button>
+          <span class="topbar-divider"></span>
+          <span class="crumb-text" id="crumb-title">Command Centre</span>
+          <span class="last-updated mono" id="last-updated"></span>
+        </div>
+
+        <div class="topbar-right">
+          <select id="window-select" class="topbar-select" aria-label="Time window">
+            <option value="15">Last 15m</option>
+            <option value="60" selected>Last 1h</option>
+            <option value="360">Last 6h</option>
+            <option value="1440">Last 24h</option>
+            <option value="10080">Last 7d</option>
+          </select>
+
+          <button type="button" class="topbar-chip" id="auto-refresh-btn" aria-pressed="false" title="Toggle 10-second polling">
+            <span class="chip-dot"></span>
+            <span>Auto: Off</span>
+          </button>
+
+          <span class="topbar-divider"></span>
+
+          <button type="button" class="topbar-error-pill" id="header-error-pill" title="Filter Trace Explorer by ERROR">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span class="mono" id="header-error-count">0</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="canvas">
+        <div class="page-header">
+          <div>
+            <h1 id="page-title">Command Centre</h1>
+            <p class="page-subtitle" id="page-subtitle">Live distributed traces, service health, and correlated logs.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-ghost" id="refresh-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                <polyline points="21 3 21 9 15 9"></polyline>
+              </svg>
+              <span>Refresh</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="generate-traffic-btn" title="Emit 10 sample multi-service traces and correlated logs">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <span id="generate-traffic-label">Generate traffic</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="global-toast" class="toast-banner hidden" role="status" aria-live="polite"></div>
+        <div id="global-error" class="alert-banner hidden" role="alert"></div>
+
+        <!-- VIEW 1: COMMAND CENTRE -->
+        <section id="view-overview" class="view-panel active">
+          <div class="card kpi-strip">
+            <div class="kpi-cell">
+              <div class="kpi-icon tone-cobalt">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <path d="M12 2 2 7l10 5 10-5-10-5Z"></path>
+                  <path d="m2 17 10 5 10-5"></path>
+                  <path d="m2 12 10 5 10-5"></path>
+                </svg>
+              </div>
+              <div>
+                <div class="kpi-label">Total spans</div>
+                <div class="kpi-value" id="kpi-spans">—</div>
+              </div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-icon tone-indigo">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                </svg>
+              </div>
+              <div>
+                <div class="kpi-label">Active services</div>
+                <div class="kpi-value" id="kpi-services">—</div>
+              </div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-icon tone-emerald">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+              </div>
+              <div>
+                <div class="kpi-label">Healthy rate</div>
+                <div class="kpi-value" id="kpi-healthy-rate">—</div>
+              </div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-icon tone-rose">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+              </div>
+              <div>
+                <div class="kpi-label">Error spans</div>
+                <div class="kpi-value" id="kpi-errors">—</div>
+              </div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-icon tone-amber">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polyline points="12 7 12 12 15 15"></polyline>
+                </svg>
+              </div>
+              <div>
+                <div class="kpi-label" id="kpi-p95-label">Peak P95</div>
+                <div class="kpi-value" id="kpi-p95">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="overview-grid">
+            <div class="card map-card">
+              <div class="card-header">
+                <div class="card-title-row">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1d4ed8" stroke-width="1.9">
+                    <circle cx="6" cy="6" r="3"></circle>
+                    <circle cx="18" cy="18" r="3"></circle>
+                    <path d="M6 9v6a3 3 0 0 0 3 3h6"></path>
+                    <path d="M9 6h6a3 3 0 0 1 3 3v6"></path>
+                  </svg>
+                  <h2>Service topology map</h2>
+                </div>
+                <button type="button" class="link-btn" id="topo-open-traces">Open explorer →</button>
+              </div>
+
+              <div class="topo-canvas" id="topo-canvas">
+                <span class="corner tl"></span>
+                <span class="corner tr"></span>
+                <span class="corner bl"></span>
+                <span class="corner br"></span>
+                <svg class="topo-svg" id="topo-svg" aria-hidden="true"></svg>
+
+                <div class="topo-node-col">
+                  <div class="topo-circle topo-circle-ingress" id="topo-left-node">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                  </div>
+                  <div class="topo-node-caption" id="topo-left-sub">—</div>
+                </div>
+
+                <div class="topo-services-col" id="topo-services-col">
+                  <div class="topo-empty">Loading service topology…</div>
+                </div>
+
+                <div class="topo-node-col">
+                  <div class="topo-circle topo-circle-health" id="topo-right-node">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="m8 12 3 3 5-6"></path>
+                    </svg>
+                  </div>
+                  <div class="topo-node-caption" id="topo-right-sub">—</div>
+                </div>
+              </div>
+
+              <div class="card-footer">
+                <div class="footer-stat">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#1d4ed8" stroke-width="1.9">
+                    <path d="M3 17l6-6 4 4 8-8"></path>
+                  </svg>
+                  <span>Throughput</span>
+                  <strong class="mono" id="topo-throughput">0 spans/min</strong>
+                </div>
+                <div class="footer-live">
+                  <span class="live-dot"></span>
+                  <span id="topo-window-label">Window: Last 1h</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card activity-card">
+              <div class="card-header">
+                <div class="card-title-row">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1d4ed8" stroke-width="1.9">
+                    <circle cx="12" cy="12" r="2"></circle>
+                    <path d="M16.24 7.76a6 6 0 0 1 0 8.49"></path>
+                    <path d="M7.76 16.24a6 6 0 0 1 0-8.49"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    <path d="M4.93 19.07a10 10 0 0 1 0-14.14"></path>
+                  </svg>
+                  <h2>Event activity</h2>
+                </div>
+                <span class="live-tag"><span class="live-dot"></span>Live</span>
+              </div>
+
+              <div class="activity-list" id="activity-feed">
+                <div class="empty-state">Loading recent logs…</div>
+              </div>
+
+              <div class="card-footer">
+                <button type="button" class="link-btn" id="activity-review-link">
+                  <span id="activity-review-label">Browse all traces →</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Recent traces</h2>
+              <button type="button" class="link-btn" id="overview-view-traces">View all →</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Operation</th>
+                    <th>Trace ID</th>
+                    <th>Service</th>
+                    <th>Status</th>
+                    <th>Started</th>
+                    <th class="num">Duration</th>
+                    <th class="col-chev"></th>
+                  </tr>
+                </thead>
+                <tbody id="recent-traces-tbody">
+                  <tr><td colspan="7" class="empty-cell">Loading recent traces…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: TRACE EXPLORER -->
+        <section id="view-traces" class="view-panel">
+          <form class="card filter-bar" id="trace-filter-form">
+            <label class="field">
+              <span>Service</span>
+              <select id="trace-service-filter">
+                <option value="">All services</option>
+              </select>
+            </label>
+            <label class="field field-sm">
+              <span>Status</span>
+              <select id="trace-status-filter">
+                <option value="">All</option>
+                <option value="OK">OK</option>
+                <option value="ERROR">ERROR</option>
+              </select>
+            </label>
+            <label class="field field-sm">
+              <span>Min duration (ms)</span>
+              <input type="number" id="trace-min-duration" min="0" step="10" placeholder="0" />
+            </label>
+            <label class="field field-xs">
+              <span>Limit</span>
+              <select id="trace-limit">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+              </select>
+            </label>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-primary">Apply</button>
+              <button type="button" class="btn btn-ghost" id="trace-reset-btn">Reset</button>
+            </div>
+          </form>
+
+          <div class="traces-split">
+            <div class="card">
+              <div class="card-header compact">
+                <h2>Traces</h2>
+                <span class="count-pill" id="trace-count">0</span>
+              </div>
+              <div id="trace-list" class="trace-list">
+                <div class="empty-state">Loading traces…</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div id="trace-detail-empty" class="empty-state">
+                Select a trace to inspect its span waterfall and correlated logs.
+              </div>
+              <div id="trace-detail-content" class="hidden">
+                <div class="detail-header">
+                  <div>
+                    <div class="detail-id-row">
+                      <span class="mono detail-trace-id" id="detail-trace-id">—</span>
+                      <button type="button" class="btn btn-xs btn-ghost" id="copy-trace-id-btn">Copy</button>
+                      <span id="detail-status-badge" class="status-pill">—</span>
+                    </div>
+                    <div class="detail-meta" id="detail-meta">—</div>
+                  </div>
+                  <div class="detail-duration mono" id="detail-duration">—</div>
+                </div>
+                <div class="subsection-head">
+                  <h3>Span waterfall</h3>
+                  <span class="hint">Click a span row to inspect attributes and highlight its logs</span>
+                </div>
+                <div id="waterfall-container" class="waterfall-container"></div>
+                <div id="span-inspector" class="inspector hidden">
+                  <div class="inspector-head">
+                    <span class="inspector-title mono" id="inspector-title"></span>
+                    <button type="button" class="btn btn-xs btn-ghost" id="clear-span-btn">Clear</button>
+                  </div>
+                  <div class="inspector-grid" id="inspector-meta"></div>
+                  <pre class="code-box" id="inspector-attrs"></pre>
+                </div>
+                <div class="subsection-head corr-head">
+                  <h3>Correlated logs <span class="count-pill" id="correlated-log-count">0</span></h3>
+                  <span class="hint" id="correlated-filter-hint"></span>
+                </div>
+                <div id="correlated-logs" class="correlated-logs"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: LOG STREAM -->
+        <section id="view-logs" class="view-panel">
+          <form class="card filter-bar" id="log-filter-form">
+            <label class="field">
+              <span>Service</span>
+              <select id="log-service-filter">
+                <option value="">All services</option>
+              </select>
+            </label>
+            <label class="field field-xs">
+              <span>Level</span>
+              <select id="log-level-filter">
+                <option value="">All</option>
+                <option value="ERROR">ERROR</option>
+                <option value="WARN">WARN</option>
+                <option value="INFO">INFO</option>
+                <option value="DEBUG">DEBUG</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Trace ID</span>
+              <input type="text" id="log-trace-filter" placeholder="tr-..." />
+            </label>
+            <label class="field field-grow">
+              <span>Search message</span>
+              <input type="text" id="log-query-input" placeholder="timeout, slow query, checkout…" />
+            </label>
+            <label class="field field-xs">
+              <span>Limit</span>
+              <select id="log-limit">
+                <option value="50">50</option>
+                <option value="100" selected>100</option>
+                <option value="250">250</option>
+              </select>
+            </label>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-primary">Search</button>
+              <button type="button" class="btn btn-ghost" id="log-reset-btn">Reset</button>
+            </div>
+          </form>
+
+          <div class="card">
+            <div class="card-header compact">
+              <h2>Structured logs</h2>
+              <span class="count-pill" id="log-count">0</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table logs-table">
+                <thead>
+                  <tr>
+                    <th class="col-time">Timestamp</th>
+                    <th class="col-level">Level</th>
+                    <th class="col-service">Service</th>
+                    <th>Message</th>
+                    <th class="col-trace">Trace ID</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-tbody">
+                  <tr><td colspan="5" class="empty-cell">Loading logs…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: SERVICE METRICS -->
+        <section id="view-metrics" class="view-panel">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Service latency &amp; error breakdown</h2>
+                <p class="card-sub">Click any row to filter traces involving that service.</p>
+              </div>
+              <div class="legend-inline">
+                <span><i class="legend-dot dot-p50"></i>P50</span>
+                <span><i class="legend-dot dot-p95"></i>P95</span>
+                <span><i class="legend-dot dot-p99"></i>P99</span>
+                <span class="count-pill" id="metrics-count">0</span>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Service</th>
+                    <th class="num">Requests</th>
+                    <th class="num">Errors</th>
+                    <th class="num">Error Rate</th>
+                    <th class="num">P50</th>
+                    <th class="num">P95</th>
+                    <th class="num">P99</th>
+                    <th class="dist-col">Latency Profile</th>
+                    <th class="col-chev"></th>
+                  </tr>
+                </thead>
+                <tbody id="metrics-tbody">
+                  <tr><td colspan="9" class="empty-cell">Loading service metrics…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

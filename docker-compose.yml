@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: tracelite-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tracelite}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tracelite}
+      POSTGRES_DB: ${POSTGRES_DB:-tracelite}
+    ports:
+      - "5432:5432"
+    volumes:
+      - tracelite_pgdata:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tracelite} -d ${POSTGRES_DB:-tracelite}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    container_name: tracelite-app
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://tracelite:tracelite@db:5432/tracelite}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - ./app:/app/app
+      - ./tests:/app/tests
+      - ./scripts:/app/scripts
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  tracelite_pgdata:
